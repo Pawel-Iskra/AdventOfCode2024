@@ -11,8 +11,8 @@ import java.util.stream.Collectors;
 
 public class Day24 {
 
-    private static final Map<String, Integer> START_VALUES = new HashMap<>();
     private static final Map<String, Integer> ALL_VALUES = new HashMap<>();
+    private static final Map<String, Connection> CONN_BY_RESULT = new HashMap<>();
     private static final List<Connection> CONNECTIONS = new ArrayList<>();
 
 
@@ -29,13 +29,14 @@ public class Day24 {
                 String[] lineParts = line.split(":");
                 String name = lineParts[0];
                 int value = Integer.parseInt(lineParts[1].strip());
-                START_VALUES.put(name, value);
                 ALL_VALUES.put(name, value);
             }
 
             if (line.contains("->")) {
                 String[] lineParts = line.split(" ");
-                CONNECTIONS.add(new Connection(lineParts[0], Gate.valueOf(lineParts[1].toUpperCase()), lineParts[2], lineParts[4]));
+                Connection connection = new Connection(lineParts[0], Gate.valueOf(lineParts[1].toUpperCase()), lineParts[2], lineParts[4]);
+                CONNECTIONS.add(connection);
+                CONN_BY_RESULT.put(lineParts[4], connection);
             }
         }
 //        System.out.println("CONNECTIONS = " + CONNECTIONS);
@@ -91,6 +92,17 @@ public class Day24 {
 
     public static void partTwo() {
 
+    }
+
+    private static Connection findConnection(String first, Gate gate, String second) {
+        return CONNECTIONS.stream()
+                .filter(conn -> conn.gate() == gate)
+                .filter(conn ->
+                        (conn.first().equals(first) && conn.second().equals(second)) ||
+                                (conn.first().equals(second) && conn.second().equals(first))
+                )
+                .findFirst()
+                .orElse(null);
     }
 
 
