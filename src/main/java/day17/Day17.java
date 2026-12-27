@@ -3,12 +3,12 @@ package day17;
 import utils.MyUtils;
 
 import java.io.IOException;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
+import java.util.stream.Collectors;
 
 public class Day17 {
+
+    private static final List<Integer> OUT = new ArrayList<>();
 
     private static int REGISTER_A;
     private static int REGISTER_B;
@@ -66,7 +66,7 @@ public class Day17 {
     }
 
     private static void out(int comboOperand) {
-        System.out.print(getComboOperand(comboOperand) % 8 + ",");
+        OUT.add(getComboOperand(comboOperand) % 8);
     }
 
     private static void bdv(int comboOperand) {
@@ -83,9 +83,13 @@ public class Day17 {
     private static void prepareData(final List<String> inputLines) {
         for (String line : inputLines) {
             if (line.isBlank()) continue;
-            if (line.contains("Register A")) REGISTER_A = Integer.parseInt(line.replaceAll("[^0-9]", ""));
-            if (line.contains("Register B")) REGISTER_B = Integer.parseInt(line.replaceAll("[^0-9]", ""));
-            if (line.contains("Register C")) REGISTER_C = Integer.parseInt(line.replaceAll("[^0-9]", ""));
+
+            if (line.contains("Register")) {
+                int value = Integer.parseInt(line.replaceAll("[^0-9]", ""));
+                if (line.contains("A:")) REGISTER_A = value;
+                if (line.contains("B:")) REGISTER_B = value;
+                if (line.contains("C:")) REGISTER_C = value;
+            }
             if (line.contains("Program")) {
                 String[] lineParts = line.split(" ");
                 PROGRAM = Arrays.stream(lineParts[1].split(","))
@@ -99,14 +103,12 @@ public class Day17 {
 
 
     public static void partOne() {
-        System.out.print("\nPartOne: out=");
-
         Set<State> visited = new HashSet<>();
         int programLength = PROGRAM.length;
         while (POINTER < programLength) {
 
             if (!visited.add(new State(POINTER, REGISTER_A, REGISTER_B, REGISTER_C))) {
-                System.out.println("\nInfinite loop detected => break");
+                System.out.println("Infinite loop detected => break");
                 break;
             }
 
@@ -114,6 +116,8 @@ public class Day17 {
             runInstruction(opcode, PROGRAM[POINTER + 1]);
             if (opcode != 3) POINTER += 2;
         }
+        String out = OUT.stream().map(String::valueOf).collect(Collectors.joining(","));
+        System.out.println("PartOne: out = " + out);
     }
 
 
