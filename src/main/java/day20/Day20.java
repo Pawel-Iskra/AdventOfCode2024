@@ -7,16 +7,16 @@ import java.util.*;
 
 public class Day20 {
 
-    //    private static final int DIFFERENCE = 100;
-    private static final int DIFFERENCE = 2;
-    private static final int CHEAT_VALUE = 20;
+    private static final int CHEAT_VALUE_PART_ONE = 2;
+    private static final int CHEAT_VALUE_PART_TWO = 20;
+    private static final int DIFFERENCE_TO_SAVE = 100;
     private static final char START = 'S';
     private static final char END = 'E';
     private static final char WAll = '#';
     private static final char TRACE = '.';
     private static final int[][] DIRS = new int[][]{
             {-1, 0}, {1, 0}, {0, -1}, {0, +1}
-    }; // up, dpwn, left, right
+    };    //   up,    down,   left,    right
 
     private static int ROWS;
     private static int COLS;
@@ -24,6 +24,8 @@ public class Day20 {
     private static int END_VERTEX;
     private static char[][] BOARD;
     private static Set<Integer>[] ADJACENCY_LISTS;
+    private static int[] DISTANCES_FROM_START;
+    private static int[] DISTANCES_FROM_END;
 
 
     private static void prepareData(final List<String> inputLines) {
@@ -63,26 +65,21 @@ public class Day20 {
                 }
             }
         }
-
+        DISTANCES_FROM_START = bfs(START_VERTEX);
+        DISTANCES_FROM_END = bfs(END_VERTEX);
     }
 
     private static int findShortestPathFromTo(int start, int end) {
         Map<Integer, Integer> pathsMap = new HashMap<>();
-        Set<Integer> visited = new HashSet<>();
-        PriorityQueue<int[]> priorityQueue = new PriorityQueue<>(Comparator.comparingInt(dist -> dist[1]));
-
+        Queue<Integer> queue = new ArrayDeque<>();
         pathsMap.put(start, 0);
-        priorityQueue.add(new int[]{start, 0});
-        while (!priorityQueue.isEmpty()) {
-            int[] current = priorityQueue.poll();
-            int currentVertex = current[0];
-            int currentDist = current[1];
-            visited.add(currentVertex);
-            int newDist = currentDist + 1;
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            int currentVertex = queue.poll();
+            int currentDistance = pathsMap.get(currentVertex);
             for (int neighbour : ADJACENCY_LISTS[currentVertex]) {
-                pathsMap.merge(neighbour, newDist, Math::min);
-                if (!visited.contains(neighbour)) {
-                    priorityQueue.add(new int[]{neighbour, newDist});
+                if (pathsMap.putIfAbsent(neighbour, currentDistance + 1) == null) {
+                    queue.add(neighbour);
                 }
             }
         }
@@ -90,13 +87,13 @@ public class Day20 {
     }
 
 
-    private static void rollbackVertexAsTrace(int row, int col) {
+    private static void rollbackVertexFromTraceToWall(int row, int col) {
         int vertex = row * COLS + col;
+        ADJACENCY_LISTS[vertex] = new HashSet<>();
         for (int[] dir : DIRS) {
             int newRow = row + dir[0];
             int newCol = col + dir[1];
             int neighbourVertex = newRow * COLS + newCol;
-            ADJACENCY_LISTS[vertex] = new HashSet<>();
             ADJACENCY_LISTS[neighbourVertex].remove(vertex);
         }
     }
@@ -123,11 +120,11 @@ public class Day20 {
         return counter;
     }
 
-    public static void partOne() {
+
+    public static void partOneWorksButSlow() {
+        long start = System.currentTimeMillis();
         int normalPath = findShortestPathFromTo(START_VERTEX, END_VERTEX);
-        System.out.println("normalPath = " + normalPath);
         List<Integer> pathsList = new ArrayList<>();
-        // tODO: faster?
         for (int row = 1; row < ROWS - 1; row++) {
             for (int col = 1; col < COLS - 1; col++) {
                 if (BOARD[row][col] == WAll) {
@@ -136,35 +133,76 @@ public class Day20 {
 
                     setVertexAsTrace(row, col);
                     int path = findShortestPathFromTo(START_VERTEX, END_VERTEX);
-                    if (normalPath - path >= DIFFERENCE) pathsList.add(path);
-                    rollbackVertexAsTrace(row, col);
+                    if (normalPath - path >= DIFFERENCE_TO_SAVE) pathsList.add(path);
+                    rollbackVertexFromTraceToWall(row, col);
                 }
             }
         }
+        long end = System.currentTimeMillis();
         System.out.println("PartOne: result = " + pathsList.size());
+        System.out.println("time = " + (end - start) / 1000 + "," + (end - start) % 1000 + "s");
+        /*
+        1. PriorityQueue<int[]>, Set<Integer> visited ==> time = 8,813s
+        2. ArrayDeque, no Set, pathsMap.putIfAbsent()==null-> queue.add() ==> time = 5,874s
+     */
     }
 
 
-    private static List<Integer> setVerticesAsTraces(int row, int col, int cheatValue) {
-        List<Integer> changed = new ArrayList<>();
-        for (int i = row - cheatValue; i <= row + cheatValue; i++) {
-            for (int j = col - cheatValue; j <= col + cheatValue; j++) {
-                if (i <= 0 || i >= ROWS - 1 || j <= 0 || j >= COLS - 1) continue;
-                if (Math.abs(row - i) + Math.abs(col - j) > cheatValue) continue;
 
-                setVertexAsTrace(i, j);
-                changed.add(i * COLS + j);
+    private static int[] bfs(int startVertex) {
+        int[] distancesFromStart = new int[ROWS * COLS];
+        Arrays.fill(distancesFromStart, Integer.MAX_VALUE);
+        distancesFromStart[startVertex] = 0;
+
+        Queue<Integer> queue = new ArrayDeque<>();
+        queue.add(startVertex);
+        while (!queue.isEmpty()) {
+            int currentVertex = queue.poll();
+            int currentDistance = distancesFromStart[currentVertex];
+            for (int neighbour : ADJACENCY_LISTS[currentVertex]) {
+                if (distancesFromStart[neighbour] == Integer.MAX_VALUE) {
+                    distancesFromStart[neighbour] = currentDistance + 1;
+                    queue.add(neighbour);
+                }
             }
         }
-        return changed;
+        return distancesFromStart;
+    }
+
+    private static int findShorterPathsFromStartToEndWithCheating(int cheatValue){
+        int counter = 0;
+        int normalPath = DISTANCES_FROM_START[END_VERTEX];
+        int vertices = ROWS * COLS;
+        for (int start = 0; start < vertices; start++) {
+            if (DISTANCES_FROM_START[start] == Integer.MAX_VALUE) continue;
+
+            int startRow = start / COLS;
+            int startCol = start % COLS;
+
+            for (int end = 0; end < vertices; end++) {
+                if (DISTANCES_FROM_END[end] == Integer.MAX_VALUE) continue;
+
+                int endRow = end / COLS;
+                int endCol = end % COLS;
+
+                int cheatDist = Math.abs(startRow - endRow) + Math.abs(startCol - endCol);
+                if (cheatDist > cheatValue) continue;
+
+                int path = DISTANCES_FROM_START[start] + cheatDist + DISTANCES_FROM_END[end];
+                if (normalPath - path >= DIFFERENCE_TO_SAVE) counter++;
+            }
+        }
+        return counter;
+    }
+
+    private static void partOne() {
+        int count = findShorterPathsFromStartToEndWithCheating(CHEAT_VALUE_PART_ONE);
+        System.out.println("PartTwo: result = " + count);
     }
 
     public static void partTwo() {
-        int normalPath = findShortestPathFromTo(START_VERTEX, END_VERTEX);
-        List<Integer> pathsList = new ArrayList<>();
-
-
-        System.out.println("PartTwo: result = " + pathsList.size());
+        int count = findShorterPathsFromStartToEndWithCheating(CHEAT_VALUE_PART_TWO);
+        System.out.println("PartTwo: result = " + count);
     }
 
 
